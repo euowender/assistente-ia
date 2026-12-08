@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistente IA — Perguntas sobre documentos</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 24px 16px 48px; background: #f6f7f9; color: #1c2330; }
+  @media (prefers-color-scheme: dark) { body { background: #12151c; color: #e8ebf1; } .cartao { background: #1b1f2a !important; border-color: #2c3242 !important; } input, textarea { background: #12151c; color: #e8ebf1; border-color: #2c3242 !important; } }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .sub { opacity: .75; margin: 0 0 20px; }
+  .cartao { background: #fff; border: 1px solid #dde2ea; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  label { font-weight: 600; display: block; margin-bottom: 6px; }
+  input, textarea { width: 100%; padding: 12px; border: 1px solid #c6cdd8; border-radius: 10px; font: inherit; }
+  button { margin-top: 10px; padding: 12px 20px; border: 0; border-radius: 999px; background: #0e9f6e; color: #fff; font-weight: 700; cursor: pointer; min-height: 44px; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .resposta { white-space: pre-wrap; line-height: 1.55; }
+  .meta { font-size: .85rem; opacity: .75; margin-top: 10px; }
+  .fonte { border-left: 4px solid #0e9f6e; padding: 8px 12px; margin-top: 10px; background: rgba(14,159,110,.06); border-radius: 0 10px 10px 0; }
+  .fonte b { font-size: .9rem; }
+  .fonte p { margin: 4px 0 0; font-size: .9rem; opacity: .9; white-space: pre-wrap; }
+  .sugestoes button { background: transparent; color: inherit; border: 1px solid #c6cdd8; font-weight: 500; margin: 4px 4px 0 0; padding: 8px 14px; min-height: 36px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Assistente IA</h1>
+  <p class="sub">Pergunte sobre os documentos indexados. Toda resposta traz as fontes citadas — e, se não encontrar, ele diz que não encontrou.</p>
+
+  <section class="cartao">
+    <label for="pergunta">Sua pergunta</label>
+    <input id="pergunta" type="text" placeholder="Ex.: Como recupero um arquivo apagado?" autocomplete="off">
+    <div class="sugestoes">
+      <button type="button" data-q="Como abro um chamado de suporte?">Abrir chamado</button>
+      <button type="button" data-q="Esqueci minha senha, como redefino?">Redefinir senha</button>
+      <button type="button" data-q="Como conecto na VPN para trabalhar de casa?">Conectar na VPN</button>
+      <button type="button" data-q="Por quantos dias o backup mantém as cópias?">Prazo do backup</button>
+    </div>
+    <button id="enviar" type="button">Perguntar</button>
+  </section>
+
+  <section class="cartao" id="resultado" hidden>
+    <div class="resposta" id="texto-resposta"></div>
+    <div class="meta" id="meta-resposta"></div>
+    <div id="fontes"></div>
+  </section>
+
+  <section class="cartao">
+    <label for="nome-doc">Adicionar documento</label>
+    <input id="nome-doc" type="text" placeholder="Nome do arquivo (ex.: procedimentos.md)">
+    <label for="texto-doc" style="margin-top:10px">Texto do documento</label>
+    <textarea id="texto-doc" rows="5" placeholder="Cole o conteúdo em markdown ou texto puro..."></textarea>
+    <button id="indexar" type="button">Indexar documento</button>
+    <div class="meta" id="meta-doc"></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+
+async function perguntar(texto) {
+  const pergunta = (texto || $("pergunta").value).trim();
+  if (!pergunta) return;
+  $("enviar").disabled = true;
+  $("resultado").hidden = false;
+  $("texto-resposta").textContent = "Buscando nos documentos...";
+  $("fontes").innerHTML = "";
+  $("meta-resposta").textContent = "";
+  try {
+    const r = await fetch("/perguntar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pergunta, k: 4 }),
+    });
+    const dados = await r.json();
+    if (!r.ok) throw new Error(dados.erro || "Erro inesperado");
+    $("texto-resposta").textContent = dados.resposta;
+    $("meta-resposta").textContent =
+      "Confiança: " + dados.confianca.toFixed(2) + " · modo: " + dados.modo;
+    $("fontes").innerHTML = dados.fontes.map((f, i) =>
+      '<div class="fonte"><b>[' + (i + 1) + "] " + f.arquivo +
+      (f.secao ? " · seção “" + f.secao + "”" : "") +
+      " (score " + f.score.toFixed(3) + ")</b><p>" +
+      f.trecho.replace(/</g, "&lt;") + "</p></div>"
+    ).join("");
+  } catch (e) {
+    $("texto-resposta").textContent = "Erro: " + e.message;
+  } finally {
+    $("enviar").disabled = false;
+  }
+}
+
+$("enviar").addEventListener("click", () => perguntar());
+$("pergunta").addEventListener("keydown", (e) => { if (e.key === "Enter") perguntar(); });
+document.querySelectorAll("[data-q]").forEach((b) =>
+  b.addEventListener("click", () => { $("pergunta").value = b.dataset.q; perguntar(b.dataset.q); })
+);
+
+$("indexar").addEventListener("click", async () => {
+  const nome = $("nome-doc").value.trim();
+  const texto = $("texto-doc").value;
+  if (!nome || !texto.trim()) { $("meta-doc").textContent = "Informe nome e texto."; return; }
+  const r = await fetch("/documentos", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nome, texto }),
+  });
+  const dados = await r.json();
+  $("meta-doc").textContent = r.ok
+    ? "Documento indexado. Total de trechos na base: " + dados.trechos_indexados
+    : "Erro: " + (dados.erro || "inesperado");
+});
+</script>
+</body>
+</html>
