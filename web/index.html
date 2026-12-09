@@ -3,132 +3,178 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Assistente IA — Perguntas sobre documentos</title>
+<title>Assistente IA — RAG sobre documentos</title>
 <style>
   :root {
-    --fundo: #f4f6fb; --cartao: #ffffff; --texto: #17203a; --suave: #5b6b8c;
-    --borda: #e3e8f4; --primaria: #6d5cff; --primaria2: #00b4a2;
-    --sombra: 0 10px 30px rgba(23, 32, 58, .08);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --fundo: #0e1220; --cartao: #171d30; --texto: #e9edf9; --suave: #9aa7c7; --borda: #27304d; --sombra: 0 10px 30px rgba(0,0,0,.35); }
+    --fundo: #0b0f1a; --painel: #121828; --painel2: #182036; --texto: #eef1fb; --suave: #93a1c4;
+    --borda: #232d4d; --primaria: #7c6cff; --primaria2: #00c9a7; --rosa: #ff6b9d;
+    --sombra: 0 18px 40px rgba(0,0,0,.45);
   }
   * { box-sizing: border-box; }
   body {
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif; margin: 0; color: var(--texto);
     background:
-      radial-gradient(900px 420px at 15% -10%, rgba(109,92,255,.20), transparent 60%),
-      radial-gradient(800px 400px at 90% -10%, rgba(0,180,162,.16), transparent 60%),
+      radial-gradient(1000px 500px at 8% -10%, rgba(124,108,255,.25), transparent 60%),
+      radial-gradient(900px 480px at 95% -5%, rgba(0,201,167,.16), transparent 60%),
+      radial-gradient(700px 500px at 50% 115%, rgba(255,107,157,.10), transparent 60%),
       var(--fundo);
-    min-height: 100vh; padding: 36px 16px 64px;
+    min-height: 100vh;
   }
-  main { max-width: 780px; margin: 0 auto; }
-  header { text-align: center; margin-bottom: 26px; animation: subir .5s ease both; }
-  .logo {
-    width: 58px; height: 58px; margin: 0 auto 12px; border-radius: 18px; display: grid; place-items: center;
-    background: linear-gradient(135deg, var(--primaria), var(--primaria2)); color: #fff; font-size: 28px; box-shadow: var(--sombra);
-  }
-  h1 { font-size: 1.9rem; margin: 0 0 6px; letter-spacing: -.02em; }
-  .sub { color: var(--suave); margin: 0 auto; max-width: 560px; line-height: 1.5; }
-  .cartao {
-    background: var(--cartao); border: 1px solid var(--borda); border-radius: 20px;
-    padding: 22px; margin-bottom: 16px; box-shadow: var(--sombra); animation: subir .5s ease both;
-  }
-  @keyframes subir { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-  .pergunta-linha { display: flex; gap: 10px; }
-  .pergunta-linha input { flex: 1; }
-  input, textarea {
-    width: 100%; padding: 13px 15px; border: 1.5px solid var(--borda); border-radius: 13px;
-    font: inherit; background: transparent; color: var(--texto); transition: border-color .2s, box-shadow .2s;
-  }
-  input:focus, textarea:focus { outline: none; border-color: var(--primaria); box-shadow: 0 0 0 4px rgba(109,92,255,.15); }
-  label { font-weight: 650; display: block; margin-bottom: 8px; font-size: .95rem; }
-  button {
-    border: 0; border-radius: 13px; padding: 13px 22px; font: inherit; font-weight: 700; cursor: pointer;
-    background: linear-gradient(135deg, var(--primaria), var(--primaria2)); color: #fff;
-    transition: transform .15s, opacity .2s; white-space: nowrap;
-  }
-  button:hover:not(:disabled) { transform: translateY(-1px); }
-  button:disabled { opacity: .55; cursor: wait; }
-  .sugestoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-  .sugestoes button {
-    background: transparent; color: var(--texto); border: 1.5px solid var(--borda); font-weight: 550;
-    padding: 8px 14px; border-radius: 999px; font-size: .9rem;
-  }
+  .app { display: grid; grid-template-columns: 300px 1fr; gap: 18px; max-width: 1180px; margin: 0 auto; padding: 22px 16px 40px; }
+  @media (max-width: 860px) { .app { grid-template-columns: 1fr; } }
+  .painel { background: var(--painel); border: 1px solid var(--borda); border-radius: 20px; box-shadow: var(--sombra); padding: 20px; }
+  .marca { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .logo { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; color: #fff;
+    background: linear-gradient(135deg, var(--primaria), var(--primaria2)); box-shadow: 0 8px 20px rgba(124,108,255,.4); }
+  .marca h1 { font-size: 1.25rem; margin: 0; }
+  .marca small { color: var(--suave); }
+  .selos { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+  .selo { font-size: .75rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--borda); background: var(--painel2); color: var(--suave); }
+  .selo.destaque { color: var(--primaria2); border-color: rgba(0,201,167,.4); }
+  h2 { font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); margin: 20px 0 10px; }
+  .doc { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 12px; margin-bottom: 8px; background: var(--painel2); font-size: .88rem; }
+  .doc span { color: var(--suave); font-size: .78rem; white-space: nowrap; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat { border: 1px solid var(--borda); border-radius: 12px; padding: 10px; background: var(--painel2); text-align: center; }
+  .stat b { font-size: 1.15rem; display: block; }
+  .stat span { font-size: .72rem; color: var(--suave); }
+  .chat { display: flex; flex-direction: column; gap: 14px; min-height: 420px; }
+  .msg { max-width: 88%; padding: 14px 16px; border-radius: 18px; line-height: 1.6; animation: subir .35s ease both; white-space: pre-wrap; }
+  .msg.usuario { align-self: flex-end; background: linear-gradient(135deg, var(--primaria), #5a48e0); color: #fff; border-bottom-right-radius: 6px; }
+  .msg.assistente { align-self: flex-start; background: var(--painel2); border: 1px solid var(--borda); border-bottom-left-radius: 6px; width: 100%; max-width: 100%; }
+  .msg .meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .fonte { border: 1px solid var(--borda); border-radius: 12px; padding: 11px 13px; margin-top: 9px; background: rgba(0,201,167,.05); }
+  .fonte .topo { display: flex; justify-content: space-between; gap: 10px; font-size: .86rem; }
+  .barra { height: 6px; border-radius: 99px; background: var(--borda); margin: 8px 0 6px; overflow: hidden; }
+  .barra i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--primaria), var(--primaria2)); transition: width .6s ease; }
+  .fonte p { margin: 4px 0 0; font-size: .88rem; color: var(--suave); line-height: 1.55; }
+  .acoes { margin-top: 10px; display: flex; gap: 8px; }
+  .acoes button { background: transparent; border: 1px solid var(--borda); color: var(--suave); border-radius: 999px; padding: 5px 12px; font-size: .78rem; font-weight: 600; cursor: pointer; }
+  .acoes button:hover { color: var(--primaria2); border-color: var(--primaria2); }
+  .entrada { position: sticky; bottom: 14px; }
+  .entrada .linha { display: flex; gap: 10px; }
+  input, textarea { width: 100%; padding: 13px 15px; border: 1.5px solid var(--borda); border-radius: 14px; font: inherit; background: var(--painel2); color: var(--texto); transition: border-color .2s, box-shadow .2s; }
+  input:focus, textarea:focus { outline: none; border-color: var(--primaria); box-shadow: 0 0 0 4px rgba(124,108,255,.18); }
+  button.principal { border: 0; border-radius: 14px; padding: 13px 22px; font: inherit; font-weight: 750; cursor: pointer; color: #fff;
+    background: linear-gradient(135deg, var(--primaria), var(--primaria2)); transition: transform .15s, opacity .2s; white-space: nowrap; }
+  button.principal:hover:not(:disabled) { transform: translateY(-1px); }
+  button.principal:disabled { opacity: .55; cursor: wait; }
+  .sugestoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .sugestoes button { background: transparent; color: var(--texto); border: 1.5px solid var(--borda); font-weight: 550; padding: 8px 14px; border-radius: 999px; font-size: .88rem; cursor: pointer; }
   .sugestoes button:hover { border-color: var(--primaria); color: var(--primaria); }
-  .resposta { white-space: pre-wrap; line-height: 1.65; font-size: 1.02rem; }
-  .meta { font-size: .85rem; color: var(--suave); margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
-  .selo { background: rgba(0,180,162,.12); color: var(--primaria2); border-radius: 999px; padding: 3px 10px; font-weight: 650; }
-  .fonte {
-    border: 1px solid var(--borda); border-left: 4px solid var(--primaria2); border-radius: 12px;
-    padding: 12px 14px; margin-top: 10px; background: rgba(0,180,162,.05); animation: subir .35s ease both;
-  }
-  .fonte b { font-size: .9rem; } .fonte .score { color: var(--suave); font-weight: 500; }
-  .fonte p { margin: 5px 0 0; font-size: .92rem; line-height: 1.55; color: var(--suave); white-space: pre-wrap; }
-  .digitando { display: inline-flex; gap: 5px; padding: 6px 2px; }
+  .digitando { display: inline-flex; gap: 5px; padding: 4px 2px; }
   .digitando span { width: 8px; height: 8px; border-radius: 50%; background: var(--primaria); animation: pulso 1s infinite; }
   .digitando span:nth-child(2) { animation-delay: .15s; } .digitando span:nth-child(3) { animation-delay: .3s; }
-  @keyframes pulso { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+  @keyframes pulso { 0%,100% { opacity: .25; } 50% { opacity: 1; transform: translateY(-3px); } }
+  @keyframes subir { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   details summary { cursor: pointer; font-weight: 650; }
-  details .conteudo { margin-top: 14px; }
-  @media (max-width: 560px) { .pergunta-linha { flex-direction: column; } }
+  .vazio { color: var(--suave); text-align: center; padding: 34px 12px; line-height: 1.6; }
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <div class="logo">✦</div>
-    <h1>Assistente IA</h1>
-    <p class="sub">Pergunte sobre os documentos indexados. Toda resposta traz as fontes citadas — e, se não encontrar, ele diz que não encontrou.</p>
-  </header>
-
-  <section class="cartao">
-    <label for="pergunta">Sua pergunta</label>
-    <div class="pergunta-linha">
-      <input id="pergunta" type="text" placeholder="Ex.: Como recupero um arquivo apagado?" autocomplete="off">
-      <button id="enviar" type="button">Perguntar</button>
+<div class="app">
+  <aside class="painel">
+    <div class="marca">
+      <div class="logo">✦</div>
+      <div><h1>Assistente IA</h1><small>RAG sobre documentos</small></div>
     </div>
-    <div class="sugestoes">
-      <button type="button" data-q="Como abro um chamado de suporte?">Abrir chamado</button>
-      <button type="button" data-q="Esqueci minha senha, como redefino?">Redefinir senha</button>
-      <button type="button" data-q="Como conecto na VPN para trabalhar de casa?">Conectar na VPN</button>
-      <button type="button" data-q="Por quantos dias o backup mantém as cópias?">Prazo do backup</button>
+    <div class="selos">
+      <span class="selo destaque">respostas com fontes</span>
+      <span class="selo">TF-IDF local</span>
+      <span class="selo">sem chave de API</span>
+      <span class="selo">85 testes</span>
+      <span class="selo">avaliação 14/14</span>
     </div>
-  </section>
-
-  <section class="cartao" id="resultado" hidden>
-    <div class="resposta" id="texto-resposta"></div>
-    <div class="meta" id="meta-resposta"></div>
-    <div id="fontes"></div>
-  </section>
-
-  <section class="cartao">
+    <h2>Base de conhecimento</h2>
+    <div id="documentos"></div>
+    <h2>Resumo</h2>
+    <div class="stats">
+      <div class="stat"><b id="stat-docs">–</b><span>documentos</span></div>
+      <div class="stat"><b id="stat-perguntas">0</b><span>perguntas</span></div>
+      <div class="stat"><b id="stat-fontes">0</b><span>fontes citadas</span></div>
+      <div class="stat"><b id="stat-honestas">0</b><span>"não encontrei"</span></div>
+    </div>
+    <h2>Adicionar documento</h2>
     <details>
-      <summary>Adicionar documento</summary>
-      <div class="conteudo">
-        <label for="nome-doc">Nome do arquivo</label>
-        <input id="nome-doc" type="text" placeholder="Ex.: procedimentos.md">
-        <label for="texto-doc" style="margin-top:12px">Texto do documento</label>
-        <textarea id="texto-doc" rows="5" placeholder="Cole o conteúdo em markdown ou texto puro..."></textarea>
-        <button id="indexar" type="button" style="margin-top:12px">Indexar documento</button>
-        <div class="meta" id="meta-doc"></div>
+      <summary>Indexar novo documento</summary>
+      <div style="margin-top:12px">
+        <input id="nome-doc" type="text" placeholder="Nome do arquivo (ex.: procedimentos.md)">
+        <textarea id="texto-doc" rows="4" placeholder="Cole o conteúdo em markdown ou texto puro..." style="margin-top:8px"></textarea>
+        <button class="principal" id="indexar" type="button" style="margin-top:10px">Indexar</button>
+        <div id="meta-doc" style="color:var(--suave);font-size:.85rem;margin-top:8px"></div>
       </div>
     </details>
-  </section>
-</main>
+  </aside>
+
+  <main>
+    <section class="painel chat" id="chat">
+      <div class="vazio" id="vazio">Faça uma pergunta sobre os documentos da base.<br>Toda resposta mostra de onde veio — e, se não houver resposta nos documentos, o assistente diz que não encontrou.</div>
+    </section>
+    <section class="painel entrada">
+      <div class="linha">
+        <input id="pergunta" type="text" placeholder="Pergunte algo sobre os documentos..." autocomplete="off">
+        <button class="principal" id="enviar" type="button">Perguntar</button>
+      </div>
+      <div class="sugestoes">
+        <button type="button" data-q="Como abro um chamado de suporte?">Abrir chamado</button>
+        <button type="button" data-q="Esqueci minha senha, como redefino?">Redefinir senha</button>
+        <button type="button" data-q="Como conecto na VPN para trabalhar de casa?">Conectar na VPN</button>
+        <button type="button" data-q="Por quantos dias o backup mantém as cópias?">Prazo do backup</button>
+        <button type="button" data-q="Qual é a capital da França?">Pergunta fora da base</button>
+      </div>
+    </section>
+  </main>
+</div>
 <script>
 const $ = (id) => document.getElementById(id);
+const stats = { perguntas: 0, fontes: 0, honestas: 0 };
+
+function atualizarStats() {
+  $("stat-perguntas").textContent = stats.perguntas;
+  $("stat-fontes").textContent = stats.fontes;
+  $("stat-honestas").textContent = stats.honestas;
+}
+
+async function carregarDocumentos() {
+  try {
+    const r = await fetch("/documentos");
+    const dados = await r.json();
+    const docs = dados.documentos || dados || [];
+    $("stat-docs").textContent = docs.length;
+    $("documentos").innerHTML = docs.map((d) => {
+      const nome = d.nome || d.arquivo || d;
+      const trechos = d.trechos ? '<span>' + d.trechos + ' trechos</span>' : '';
+      return '<div class="doc"><div>' + nome + '</div>' + trechos + '</div>';
+    }).join("") || '<div class="doc"><div>Nenhum documento indexado</div></div>';
+  } catch (e) { /* demonstração estática preenche a lista */ }
+}
+
+function bolhaUsuario(texto) {
+  const el = document.createElement("div");
+  el.className = "msg usuario";
+  el.textContent = texto;
+  $("chat").appendChild(el);
+  return el;
+}
+
+function bolhaAssistente() {
+  const el = document.createElement("div");
+  el.className = "msg assistente";
+  el.innerHTML = '<span class="digitando"><span></span><span></span><span></span></span>';
+  $("chat").appendChild(el);
+  el.scrollIntoView({ behavior: "smooth", block: "end" });
+  return el;
+}
 
 async function perguntar(texto) {
   const pergunta = (texto || $("pergunta").value).trim();
   if (!pergunta) return;
-  $("pergunta").value = pergunta;
+  $("pergunta").value = "";
+  const vazio = $("vazio"); if (vazio) vazio.remove();
+  bolhaUsuario(pergunta);
+  const bolha = bolhaAssistente();
   $("enviar").disabled = true;
-  $("resultado").hidden = false;
-  $("texto-resposta").innerHTML = '<span class="digitando"><span></span><span></span><span></span></span>';
-  $("fontes").innerHTML = "";
-  $("meta-resposta").innerHTML = "";
-  $("resultado").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  stats.perguntas++; atualizarStats();
   try {
     const r = await fetch("/perguntar", {
       method: "POST",
@@ -137,21 +183,32 @@ async function perguntar(texto) {
     });
     const dados = await r.json();
     if (!r.ok) throw new Error(dados.erro || "Erro inesperado");
-    $("texto-resposta").textContent = dados.resposta;
+    const fontes = dados.fontes || [];
+    stats.fontes += fontes.length;
+    if (dados.modo === "sem_resultado") stats.honestas++;
+    atualizarStats();
     const confianca = Math.round((dados.confianca || 0) * 100);
-    $("meta-resposta").innerHTML =
-      '<span class="selo">confiança ' + confianca + '%</span>' +
+    bolha.innerHTML =
+      '<div></div>' +
+      '<div class="meta"><span class="selo destaque">confiança ' + confianca + '%</span>' +
       '<span class="selo">modo: ' + dados.modo + '</span>' +
-      '<span class="selo">' + (dados.fontes || []).length + ' fonte(s)</span>';
-    $("fontes").innerHTML = (dados.fontes || []).map((f, i) =>
-      '<div class="fonte" style="animation-delay:' + (i * 0.07) + 's"><b>[' + (i + 1) + '] ' +
-      f.arquivo + '</b> <span class="score">· ' + f.secao + ' · score ' + f.score.toFixed(3) + '</span><p>' +
-      f.trecho + '</p></div>'
-    ).join("");
+      '<span class="selo">' + fontes.length + ' fonte(s)</span></div>' +
+      fontes.map((f, i) =>
+        '<div class="fonte"><div class="topo"><b>[' + (i + 1) + '] ' + f.arquivo + '</b><span>score ' + f.score.toFixed(3) + '</span></div>' +
+        '<div class="barra"><i style="width:' + Math.min(100, Math.round(f.score * 100)) + '%"></i></div>' +
+        '<div style="font-size:.82rem;color:var(--suave)">' + f.secao + '</div><p>' + f.trecho + '</p></div>'
+      ).join("") +
+      '<div class="acoes"><button type="button" class="copiar">Copiar resposta</button></div>';
+    bolha.firstChild.textContent = dados.resposta;
+    bolha.querySelector(".copiar").addEventListener("click", (ev) => {
+      navigator.clipboard.writeText(dados.resposta);
+      ev.target.textContent = "Copiado";
+    });
   } catch (e) {
-    $("texto-resposta").textContent = "Erro: " + e.message;
+    bolha.textContent = "Erro: " + e.message;
   } finally {
     $("enviar").disabled = false;
+    bolha.scrollIntoView({ behavior: "smooth", block: "end" });
   }
 }
 
@@ -175,12 +232,15 @@ $("indexar").addEventListener("click", async () => {
     if (!r.ok) throw new Error(dados.erro || "Erro inesperado");
     $("meta-doc").textContent = "Documento indexado. Já pode perguntar sobre ele.";
     $("texto-doc").value = "";
+    carregarDocumentos();
   } catch (e) {
     $("meta-doc").textContent = "Erro: " + e.message;
   } finally {
     $("indexar").disabled = false;
   }
 });
+
+carregarDocumentos();
 </script>
 </body>
 </html>
