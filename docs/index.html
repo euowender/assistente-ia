@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistente IA — Perguntas sobre documentos</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 24px 16px 48px; background: #f6f7f9; color: #1c2330; }
+  @media (prefers-color-scheme: dark) { body { background: #12151c; color: #e8ebf1; } .cartao { background: #1b1f2a !important; border-color: #2c3242 !important; } input, textarea { background: #12151c; color: #e8ebf1; border-color: #2c3242 !important; } }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .sub { opacity: .75; margin: 0 0 20px; }
+  .cartao { background: #fff; border: 1px solid #dde2ea; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  label { font-weight: 600; display: block; margin-bottom: 6px; }
+  input, textarea { width: 100%; padding: 12px; border: 1px solid #c6cdd8; border-radius: 10px; font: inherit; }
+  button { margin-top: 10px; padding: 12px 20px; border: 0; border-radius: 999px; background: #0e9f6e; color: #fff; font-weight: 700; cursor: pointer; min-height: 44px; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .resposta { white-space: pre-wrap; line-height: 1.55; }
+  .meta { font-size: .85rem; opacity: .75; margin-top: 10px; }
+  .fonte { border-left: 4px solid #0e9f6e; padding: 8px 12px; margin-top: 10px; background: rgba(14,159,110,.06); border-radius: 0 10px 10px 0; }
+  .fonte b { font-size: .9rem; }
+  .fonte p { margin: 4px 0 0; font-size: .9rem; opacity: .9; white-space: pre-wrap; }
+  .sugestoes button { background: transparent; color: inherit; border: 1px solid #c6cdd8; font-weight: 500; margin: 4px 4px 0 0; padding: 8px 14px; min-height: 36px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Assistente IA</h1>
+  <p class="sub">Pergunte sobre os documentos indexados. Toda resposta traz as fontes citadas — e, se não encontrar, ele diz que não encontrou.</p>
+
+  <p class="sub" style="background:rgba(14,159,110,.12);border:1px solid #0e9f6e;border-radius:10px;padding:10px 12px">Demonstração: respostas reais do motor sobre a base de exemplo de suporte de TI. Experimente as perguntas sugeridas — ou pergunte algo fora dos documentos e veja ele dizer que não encontrou.</p>
+  <section class="cartao">
+    <label for="pergunta">Sua pergunta</label>
+    <input id="pergunta" type="text" placeholder="Ex.: Como recupero um arquivo apagado?" autocomplete="off">
+    <div class="sugestoes">
+      <button type="button" data-q="Como abro um chamado de suporte?">Abrir chamado</button>
+      <button type="button" data-q="Esqueci minha senha, como redefino?">Redefinir senha</button>
+      <button type="button" data-q="Como conecto na VPN para trabalhar de casa?">Conectar na VPN</button>
+      <button type="button" data-q="Por quantos dias o backup mantém as cópias?">Prazo do backup</button>
+    </div>
+    <button id="enviar" type="button">Perguntar</button>
+  </section>
+
+  <section class="cartao" id="resultado" hidden>
+    <div class="resposta" id="texto-resposta"></div>
+    <div class="meta" id="meta-resposta"></div>
+    <div id="fontes"></div>
+  </section>
+
+  <section class="cartao">
+    <label for="nome-doc">Adicionar documento</label>
+    <input id="nome-doc" type="text" placeholder="Nome do arquivo (ex.: procedimentos.md)">
+    <label for="texto-doc" style="margin-top:10px">Texto do documento</label>
+    <textarea id="texto-doc" rows="5" placeholder="Cole o conteúdo em markdown ou texto puro..."></textarea>
+    <button id="indexar" type="button">Indexar documento</button>
+    <div class="meta" id="meta-doc"></div>
+  </section>
+</main>
+<script>
+// Demonstração estática (GitHub Pages): sem backend, responde com saídas reais
+// do motor sobre a base de exemplo, geradas na publicação desta página.
+const DEMO = {"Como abro um chamado de suporte?": {"pergunta": "Como abro um chamado de suporte?", "resposta": "Para abrir um chamado de suporte, acesse o portal de serviços e escolha a categoria correspondente ao problema. [1] Você pode acompanhar o andamento pelo portal usando o número do chamado recebido por e-mail. [1] Nunca compartilhe sua senha com colegas ou com a equipe de suporte. [2]", "confianca": 0.182712, "modo": "extrativo", "fontes": [{"arquivo": "manual-suporte-ti.md", "secao": "Abertura de chamados", "trecho": "Para abrir um chamado de suporte, acesse o portal de serviços e escolha a categoria correspondente ao problema. Descreva o sintoma, o que você já tentou e o impacto no seu trabalho. Chamados críticos, que impedem o trabalho de uma equipe inteira, devem ser marcados com prioridade alta e comunicados também pelo telefone do ramal 4500.\n\nO prazo de primeira resposta é de até 4 horas úteis para chamados comuns e de 30 minutos para chamados críticos. Você pode acompanhar o andamento pelo portal usando o número do chamado recebido por e-mail.", "score": 0.182712}, {"arquivo": "politica-de-senhas.md", "secao": "Regras da senha", "trecho": "A senha de rede deve ter pelo menos 12 caracteres, com letras maiúsculas, minúsculas, números e um caractere especial. Não reutilize senhas de serviços pessoais. A senha expira a cada 90 dias e o sistema avisa 7 dias antes do vencimento.\n\nNunca compartilhe sua senha com colegas ou com a equipe de suporte. Nenhum funcionário de TI pedirá sua senha por telefone, e-mail ou mensagem. Quem pedir sua senha está tentando aplicar um golpe e deve ser reportado imediatamente.", "score": 0.110942}, {"arquivo": "manual-suporte-ti.md", "secao": "Computador lento", "trecho": "Se o computador estiver lento, reinicie a máquina antes de abrir chamado, pois muitos problemas são resolvidos com a reinicialização. Feche programas que não está usando e verifique se há atualizações pendentes no ícone de atualização da barra de tarefas. Se a lentidão continuar após a reinicialização, abra um chamado informando desde quando o problema ocorre.", "score": 0.102954}]}, "Esqueci minha senha, como redefino?": {"pergunta": "Esqueci minha senha, como redefino?", "resposta": "Se esquecer a senha, use a opção \"Esqueci minha senha\" na tela de login e confirme o código enviado ao seu celular cadastrado. [1] A senha de rede deve ter pelo menos 12 caracteres, com letras maiúsculas, minúsculas, números e um caractere especial. [2] A senha expira a cada 90 dias e o sistema avisa 7 dias antes do vencimento. [2]", "confianca": 0.351943, "modo": "extrativo", "fontes": [{"arquivo": "politica-de-senhas.md", "secao": "Redefinição de senha", "trecho": "Se esquecer a senha, use a opção \"Esqueci minha senha\" na tela de login e confirme o código enviado ao seu celular cadastrado. Depois de 5 tentativas erradas, a conta é bloqueada por 30 minutos. Para desbloquear antes do prazo, ligue para o ramal 4500 com seu documento em mãos.", "score": 0.351943}, {"arquivo": "politica-de-senhas.md", "secao": "Regras da senha", "trecho": "A senha de rede deve ter pelo menos 12 caracteres, com letras maiúsculas, minúsculas, números e um caractere especial. Não reutilize senhas de serviços pessoais. A senha expira a cada 90 dias e o sistema avisa 7 dias antes do vencimento.\n\nNunca compartilhe sua senha com colegas ou com a equipe de suporte. Nenhum funcionário de TI pedirá sua senha por telefone, e-mail ou mensagem. Quem pedir sua senha está tentando aplicar um golpe e deve ser reportado imediatamente.", "score": 0.228609}]}, "Como conecto na VPN para trabalhar de casa?": {"pergunta": "Como conecto na VPN para trabalhar de casa?", "resposta": "Para trabalhar de casa, abra o aplicativo de VPN instalado no notebook corporativo e clique em conectar. [1] A VPN deve ser usada apenas em redes confiáveis. [1] Evite redes públicas de cafés e aeroportos; se for inevitável, conecte a VPN antes de abrir qualquer sistema da empresa. [1]", "confianca": 0.323062, "modo": "extrativo", "fontes": [{"arquivo": "acesso-remoto-vpn.md", "secao": "Como conectar na VPN", "trecho": "Para trabalhar de casa, abra o aplicativo de VPN instalado no notebook corporativo e clique em conectar. Informe seu usuário de rede e confirme a autenticação em duas etapas no celular. A conexão é estabelecida em poucos segundos e o ícone fica verde quando está ativa.\n\nA VPN deve ser usada apenas em redes confiáveis. Evite redes públicas de cafés e aeroportos; se for inevitável, conecte a VPN antes de abrir qualquer sistema da empresa.", "score": 0.323062}, {"arquivo": "acesso-remoto-vpn.md", "secao": "Problemas de conexão", "trecho": "Se a VPN não conectar, verifique primeiro sua internet abrindo um site qualquer. Depois, feche e abra o aplicativo de VPN e tente novamente. Erro de certificado geralmente indica relógio do computador desajustado: confira a data e a hora nas configurações.\n\nSe o problema continuar, reinicie o notebook e tente de novo. Persistindo, abra um chamado na categoria acesso remoto informando a mensagem de erro exibida.", "score": 0.104211}]}, "Por quantos dias o backup mantém as cópias?": {"pergunta": "Por quantos dias o backup mantém as cópias?", "resposta": "As cópias são mantidas por 30 dias. [1] Os arquivos das pastas compartilhadas e da pasta Documentos dos computadores corporativos são copiados automaticamente todas as noites para o servidor de backup. [1] Arquivos salvos apenas na área de trabalho ou em pastas pessoais fora do padrão não entram no backup. [1]", "confianca": 0.40491, "modo": "extrativo", "fontes": [{"arquivo": "backup-e-recuperacao.md", "secao": "Como funciona o backup", "trecho": "Os arquivos das pastas compartilhadas e da pasta Documentos dos computadores corporativos são copiados automaticamente todas as noites para o servidor de backup. As cópias são mantidas por 30 dias. Arquivos salvos apenas na área de trabalho ou em pastas pessoais fora do padrão não entram no backup.", "score": 0.40491}, {"arquivo": "backup-e-recuperacao.md", "secao": "Recuperar um arquivo apagado", "trecho": "Para recuperar um arquivo apagado ou uma versão anterior, clique com o botão direito na pasta, escolha propriedades e abra a aba versões anteriores. Selecione a data desejada e clique em restaurar. Versões de até 30 dias estão disponíveis.\n\nSe o arquivo não aparecer nas versões anteriores, abra um chamado na categoria backup informando o caminho completo do arquivo e a data aproximada da perda. A equipe de TI consegue restaurar cópias de até 30 dias; depois desse prazo, o arquivo é considerado perdido definitivamente.", "score": 0.211943}, {"arquivo": "acesso-remoto-vpn.md", "secao": "Acesso a arquivos da rede", "trecho": "Com a VPN conectada, as pastas compartilhadas aparecem no explorador de arquivos com as mesmas letras de unidade do escritório. Arquivos grandes devem ser trabalhados localmente e sincronizados ao final, para evitar lentidão. Não salve documentos da empresa em serviços pessoais de nuvem.", "score": 0.106987}, {"arquivo": "politica-de-senhas.md", "secao": "Regras da senha", "trecho": "A senha de rede deve ter pelo menos 12 caracteres, com letras maiúsculas, minúsculas, números e um caractere especial. Não reutilize senhas de serviços pessoais. A senha expira a cada 90 dias e o sistema avisa 7 dias antes do vencimento.\n\nNunca compartilhe sua senha com colegas ou com a equipe de suporte. Nenhum funcionário de TI pedirá sua senha por telefone, e-mail ou mensagem. Quem pedir sua senha está tentando aplicar um golpe e deve ser reportado imediatamente.", "score": 0.096768}]}, "Qual é a capital da França?": {"pergunta": "Qual é a capital da França?", "resposta": "Não encontrei informações relevantes sobre isso nos documentos indexados. Tente reformular a pergunta ou indexar mais documentos.", "confianca": 0.0, "modo": "sem_resultado", "fontes": []}};
+const _fetch = window.fetch.bind(window);
+window.fetch = async (url, opts) => {
+  try { return await _fetch(url, opts); } catch (e) {
+    if (String(url).includes("/perguntar")) {
+      const { pergunta } = JSON.parse(opts.body);
+      const dados = DEMO[pergunta] || { resposta: "Não encontrei informações relevantes sobre isso nos documentos indexados. Tente reformular a pergunta ou indexar mais documentos.", confianca: 0, modo: "sem_resultado", fontes: [] };
+      return new Response(JSON.stringify(dados), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (String(url).includes("/documentos")) {
+      return new Response(JSON.stringify({ erro: "Na demonstração estática não dá para indexar documentos. Rode o projeto localmente para usar a API completa." }), { status: 400, headers: { "Content-Type": "application/json" } });
+    }
+    throw e;
+  }
+};
+
+const $ = (id) => document.getElementById(id);
+
+async function perguntar(texto) {
+  const pergunta = (texto || $("pergunta").value).trim();
+  if (!pergunta) return;
+  $("enviar").disabled = true;
+  $("resultado").hidden = false;
+  $("texto-resposta").textContent = "Buscando nos documentos...";
+  $("fontes").innerHTML = "";
+  $("meta-resposta").textContent = "";
+  try {
+    const r = await fetch("/perguntar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pergunta, k: 4 }),
+    });
+    const dados = await r.json();
+    if (!r.ok) throw new Error(dados.erro || "Erro inesperado");
+    $("texto-resposta").textContent = dados.resposta;
+    $("meta-resposta").textContent =
+      "Confiança: " + dados.confianca.toFixed(2) + " · modo: " + dados.modo;
+    $("fontes").innerHTML = dados.fontes.map((f, i) =>
+      '<div class="fonte"><b>[' + (i + 1) + "] " + f.arquivo +
+      (f.secao ? " · seção “" + f.secao + "”" : "") +
+      " (score " + f.score.toFixed(3) + ")</b><p>" +
+      f.trecho.replace(/</g, "&lt;") + "</p></div>"
+    ).join("");
+  } catch (e) {
+    $("texto-resposta").textContent = "Erro: " + e.message;
+  } finally {
+    $("enviar").disabled = false;
+  }
+}
+
+$("enviar").addEventListener("click", () => perguntar());
+$("pergunta").addEventListener("keydown", (e) => { if (e.key === "Enter") perguntar(); });
+document.querySelectorAll("[data-q]").forEach((b) =>
+  b.addEventListener("click", () => { $("pergunta").value = b.dataset.q; perguntar(b.dataset.q); })
+);
+
+$("indexar").addEventListener("click", async () => {
+  const nome = $("nome-doc").value.trim();
+  const texto = $("texto-doc").value;
+  if (!nome || !texto.trim()) { $("meta-doc").textContent = "Informe nome e texto."; return; }
+  const r = await fetch("/documentos", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nome, texto }),
+  });
+  const dados = await r.json();
+  $("meta-doc").textContent = r.ok
+    ? "Documento indexado. Total de trechos na base: " + dados.trechos_indexados
+    : "Erro: " + (dados.erro || "inesperado");
+});
+</script>
+</body>
+</html>
