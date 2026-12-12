@@ -14,6 +14,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from .rag import AssistenteRAG
 
@@ -29,6 +30,15 @@ def _pagina_web() -> Path:
 
 PAGINA_WEB = _pagina_web()
 LIMITE_CORPO_BYTES = 2_000_000
+
+
+class _ErroHttp(Exception):
+    """Erro de requisição com status HTTP próprio (400, 413 etc.)."""
+
+    def __init__(self, status: int, mensagem: str) -> None:
+        super().__init__(mensagem)
+        self.status = status
+        self.mensagem = mensagem
 
 
 def _resposta_para_json(resposta: Any) -> dict[str, Any]:
@@ -61,24 +71,41 @@ def criar_servidor(
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(dados)))
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(dados)
 
-        def _ler_json(self) -> dict[str, Any] | None:
-            tamanho = int(self.headers.get("Content-Length") or 0)
-            if tamanho <= 0 or tamanho > LIMITE_CORPO_BYTES:
-                return None
+        @property
+        def _rota(self) -> str:
+            # A query string não faz parte da rota (/saude?origem=x).
+            return urlparse(self.path).path
+
+        def _ler_json(self) -> dict[str, Any]:
+            bruto = self.headers.get("Content-Length")
             try:
-                return json.loads(self.rfile.read(tamanho).decode("utf-8"))
+                tamanho = int(bruto) if bruto is not None else 0
+            except ValueError:
+                raise _ErroHttp(400, "Content-Length inválido") from None
+            if tamanho < 0:
+                raise _ErroHttp(400, "Content-Length inválido")
+            if tamanho > LIMITE_CORPO_BYTES:
+                raise _ErroHttp(413, "Corpo da requisição acima do limite")
+            if tamanho == 0:
+                raise _ErroHttp(400, "Corpo JSON inválido ou ausente")
+            try:
+                corpo = json.loads(self.rfile.read(tamanho).decode("utf-8"))
             except (ValueError, UnicodeDecodeError):
-                return None
+                raise _ErroHttp(400, "Corpo JSON inválido ou ausente") from None
+            if not isinstance(corpo, dict):
+                raise _ErroHttp(400, "O corpo deve ser um objeto JSON")
+            return corpo
 
         def log_message(self, *args: object) -> None:  # silencia logs
             pass
 
         # -- rotas -----------------------------------------------------
         def do_GET(self) -> None:
-            if self.path == "/saude":
+            if self._rota == "/saude":
                 self._enviar_json(
                     200,
                     {
@@ -89,9 +116,9 @@ def criar_servidor(
                         "embeddings_ativo": assistente.config.embeddings_ativo,
                     },
                 )
-            elif self.path == "/documentos":
+            elif self._rota == "/documentos":
                 self._enviar_json(200, {"documentos": assistente.listar_documentos()})
-            elif self.path in ("/", "/index.html"):
+            elif self._rota in ("/", "/index.html"):
                 self._servir_pagina()
             else:
                 self._enviar_json(404, {"erro": "Rota não encontrada"})
@@ -104,17 +131,25 @@ def criar_servidor(
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(dados)))
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(dados)
 
         def do_POST(self) -> None:
-            corpo = self._ler_json()
-            if corpo is None:
-                self._enviar_json(400, {"erro": "Corpo JSON inválido ou ausente"})
+            try:
+                corpo = self._ler_json()
+            except _ErroHttp as erro:
+                self._enviar_json(erro.status, {"erro": erro.mensagem})
                 return
-            if self.path == "/documentos":
-                nome = str(corpo.get("nome", "")).strip()
-                texto = str(corpo.get("texto", ""))
+            if self._rota == "/documentos":
+                nome_bruto = corpo.get("nome", "")
+                texto = corpo.get("texto", "")
+                if not isinstance(nome_bruto, str) or not isinstance(texto, str):
+                    self._enviar_json(
+                        400, {"erro": "Campos 'nome' e 'texto' devem ser textos"}
+                    )
+                    return
+                nome = nome_bruto.strip()
                 if not nome or not texto.strip():
                     self._enviar_json(
                         400, {"erro": "Campos 'nome' e 'texto' são obrigatórios"}
@@ -129,12 +164,15 @@ def criar_servidor(
                         "documentos": assistente.total_documentos,
                     },
                 )
-            elif self.path == "/perguntar":
-                pergunta = str(corpo.get("pergunta", ""))
-                try:
-                    k = int(corpo.get("k", 4))
-                except (TypeError, ValueError):
-                    k = 4
+            elif self._rota == "/perguntar":
+                pergunta = corpo.get("pergunta", "")
+                if not isinstance(pergunta, str):
+                    self._enviar_json(400, {"erro": "Campo 'pergunta' deve ser texto"})
+                    return
+                k = corpo.get("k", 4)
+                if isinstance(k, bool) or not isinstance(k, int):
+                    self._enviar_json(400, {"erro": "Campo 'k' deve ser um inteiro"})
+                    return
                 k = max(1, min(k, 10))
                 try:
                     resposta = assistente.perguntar(pergunta, k=k)

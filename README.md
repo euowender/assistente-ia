@@ -117,11 +117,11 @@ fonte correta entre os 3 primeiros em 14 (100%).
 
 ## Testes
 
-**85 testes automatizados** (unitários e de integração, incluindo API HTTP real e CLI), todos verdes:
+**92 testes automatizados** (unitários e de integração, incluindo API HTTP real e CLI), todos verdes. A API valida as requisições antes de processar: corpo que não é objeto JSON, campos com tipo errado e `Content-Length` inválido retornam 400, corpo acima do limite retorna 413, e as rotas ignoram a query string.
 
 ```bash
 python -m pytest -q
-# 85 passed
+# 92 passed
 ```
 
 ## Provedores opcionais (embeddings/LLM)
@@ -159,7 +159,7 @@ assistente-ia/
 ├── docs_exemplo/          # base de conhecimento de exemplo (suporte de TI)
 ├── avaliacao/             # perguntas rotuladas para medir a recuperação
 ├── web/index.html         # interface web
-├── tests/                 # 85 testes
+├── tests/                 # 92 testes
 ├── Dockerfile
 └── pyproject.toml
 ```
