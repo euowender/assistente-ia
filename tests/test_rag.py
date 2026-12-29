@@ -128,3 +128,34 @@ def test_modo_embeddings_busca(monkeypatch):
     resultados = assistente.buscar("qual o prazo?")
     assert resultados
     assert resultados[0].trecho.arquivo == "a.md"
+
+
+def test_remover_documento_existente():
+    assistente = AssistenteRAG(config=ConfigProvedores())
+    assistente.indexar_texto("ferias.md", "# Férias\n\nAs férias são de 30 dias por ano.")
+    assistente.indexar_texto("ponto.md", "# Ponto\n\nO registro de ponto é feito no aplicativo.")
+    assert assistente.remover_documento("ferias.md") is True
+    assert assistente.total_documentos == 1
+    assert [d["nome"] for d in assistente.listar_documentos()] == ["ponto.md"]
+    resposta = assistente.perguntar("Quantos dias de férias por ano?")
+    assert all(fonte.arquivo != "ferias.md" for fonte in resposta.fontes)
+
+
+def test_remover_documento_inexistente_nao_muda_nada():
+    assistente = AssistenteRAG(config=ConfigProvedores())
+    assistente.indexar_texto("ponto.md", "# Ponto\n\nO registro de ponto é feito no aplicativo.")
+    trechos_antes = assistente.total_trechos
+    assert assistente.remover_documento("nao-existe.md") is False
+    assert assistente.total_documentos == 1
+    assert assistente.total_trechos == trechos_antes
+
+
+def test_remover_ultimo_documento_deixa_indice_vazio():
+    assistente = AssistenteRAG(config=ConfigProvedores())
+    assistente.indexar_texto("ferias.md", "# Férias\n\nAs férias são de 30 dias por ano.")
+    assert assistente.remover_documento("ferias.md") is True
+    assert assistente.total_documentos == 0
+    assert assistente.total_trechos == 0
+    resposta = assistente.perguntar("Quantos dias de férias por ano?")
+    assert resposta.modo == "sem_resultado"
+    assert resposta.fontes == []

@@ -222,3 +222,50 @@ def test_corpo_acima_do_limite_413(base_url):
 def test_cabecalho_nosniff(base_url):
     with urllib.request.urlopen(f"{base_url}/saude", timeout=5) as resposta:
         assert resposta.headers.get("X-Content-Type-Options") == "nosniff"
+
+
+def _delete(url: str):
+    requisicao = urllib.request.Request(url, method="DELETE")
+    try:
+        with urllib.request.urlopen(requisicao, timeout=5) as resposta:
+            return resposta.status, json.loads(resposta.read().decode("utf-8"))
+    except urllib.error.HTTPError as erro:
+        return erro.code, json.loads(erro.read().decode("utf-8"))
+
+
+def test_remover_documento(base_url):
+    status, dados = _delete(f"{base_url}/documentos/backup-e-recuperacao.md")
+    assert status == 200
+    assert dados["documento"] == "backup-e-recuperacao.md"
+    assert dados["documentos"] == 3
+    status, corpo = _get(f"{base_url}/documentos")
+    nomes = [d["nome"] for d in json.loads(corpo)["documentos"]]
+    assert "backup-e-recuperacao.md" not in nomes
+
+
+def test_remover_documento_inexistente_404(base_url):
+    status, dados = _delete(f"{base_url}/documentos/nao-existe.md")
+    assert status == 404
+    assert "erro" in dados
+
+
+def test_remover_documento_com_nome_codificado_na_url(base_url):
+    from urllib.parse import quote
+
+    status, _ = _post(
+        f"{base_url}/documentos",
+        {"nome": "política de férias.md", "texto": "# Férias\n\nSão 30 dias por ano."},
+    )
+    assert status == 201
+    status, dados = _delete(
+        f"{base_url}/documentos/{quote('política de férias.md')}"
+    )
+    assert status == 200
+    assert dados["documento"] == "política de férias.md"
+    assert dados["documentos"] == 4
+
+
+def test_remover_sem_nome_404(base_url):
+    status, dados = _delete(f"{base_url}/documentos")
+    assert status == 404
+    assert "erro" in dados

@@ -4,6 +4,7 @@ Endpoints:
   GET  /saude       → estado do serviço e contadores
   GET  /documentos  → lista documentos indexados
   POST /documentos  → ingere {"nome": "...", "texto": "..."}
+  DELETE /documentos/<nome> → remove o documento do índice
   POST /perguntar   → {"pergunta": "...", "k": 4} → resposta com citações
   GET  /            → interface web (web/index.html)
 """
@@ -14,7 +15,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from .rag import AssistenteRAG
 
@@ -182,6 +183,25 @@ def criar_servidor(
                 self._enviar_json(200, _resposta_para_json(resposta))
             else:
                 self._enviar_json(404, {"erro": "Rota não encontrada"})
+
+        def do_DELETE(self) -> None:
+            prefixo = "/documentos/"
+            if not self._rota.startswith(prefixo):
+                self._enviar_json(404, {"erro": "Rota não encontrada"})
+                return
+            # O nome pode vir codificado na URL (espaços, acentos etc.).
+            nome = unquote(self._rota[len(prefixo) :]).strip()
+            if not nome or not assistente.remover_documento(nome):
+                self._enviar_json(404, {"erro": "Documento não encontrado"})
+                return
+            self._enviar_json(
+                200,
+                {
+                    "documento": nome,
+                    "documentos": assistente.total_documentos,
+                    "trechos_indexados": assistente.total_trechos,
+                },
+            )
 
     return ThreadingHTTPServer((host, porta), Manipulador)
 

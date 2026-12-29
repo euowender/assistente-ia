@@ -13,7 +13,7 @@ O projeto roda **100% local e sem nenhuma chave de API**: a busca usa TF-IDF com
 - **Respostas com citações** `[1]`, `[2]`… ligadas a arquivo + seção + trecho + score, e um índice de confiança
 - **Modo honesto sem resultado**: abaixo do limiar de relevância, responde que não encontrou
 - **Embeddings e LLM opcionais** via variáveis de ambiente (endpoints compatíveis com OpenAI)
-- **API HTTP** (`http.server` da stdlib): `POST /documentos`, `POST /perguntar`, `GET /documentos`, `GET /saude`
+- **API HTTP** (`http.server` da stdlib): `POST /documentos`, `DELETE /documentos/<nome>`, `POST /perguntar`, `GET /documentos`, `GET /saude`
 - **Interface web** simples (HTML/JS puro) servida pela própria API
 - **CLI** equivalente: `indexar`, `perguntar`, `avaliar`, `servir`
 - **Avaliação de qualidade** com conjunto de perguntas rotuladas e métricas de recuperação
@@ -92,6 +92,9 @@ curl -X POST http://127.0.0.1:8000/perguntar \
 curl -X POST http://127.0.0.1:8000/documentos \
   -H 'Content-Type: application/json' \
   -d '{"nome": "ferias.md", "texto": "# Férias\n\nSão 30 dias de férias por ano."}'
+
+# remover um documento do índice (404 se ele não existir)
+curl -X DELETE http://127.0.0.1:8000/documentos/ferias.md
 ```
 
 ## Como o RAG funciona aqui
@@ -117,11 +120,11 @@ fonte correta entre os 3 primeiros em 14 (100%).
 
 ## Testes
 
-**92 testes automatizados** (unitários e de integração, incluindo API HTTP real e CLI), todos verdes. A API valida as requisições antes de processar: corpo que não é objeto JSON, campos com tipo errado e `Content-Length` inválido retornam 400, corpo acima do limite retorna 413, e as rotas ignoram a query string.
+**99 testes automatizados** (unitários e de integração, incluindo API HTTP real e CLI), todos verdes. A API valida as requisições antes de processar: corpo que não é objeto JSON, campos com tipo errado e `Content-Length` inválido retornam 400, corpo acima do limite retorna 413, e as rotas ignoram a query string.
 
 ```bash
 python -m pytest -q
-# 92 passed
+# 99 passed
 ```
 
 ## Provedores opcionais (embeddings/LLM)
@@ -159,7 +162,7 @@ assistente-ia/
 ├── docs_exemplo/          # base de conhecimento de exemplo (suporte de TI)
 ├── avaliacao/             # perguntas rotuladas para medir a recuperação
 ├── web/index.html         # interface web
-├── tests/                 # 92 testes
+├── tests/                 # 99 testes
 ├── Dockerfile
 └── pyproject.toml
 ```

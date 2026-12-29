@@ -83,6 +83,14 @@ class AssistenteRAG:
             [Documento(nome=nome, texto=texto, trechos=trechos)]
         )
 
+    def remover_documento(self, nome: str) -> bool:
+        """Remove um documento do índice. Retorna False se ele não existe."""
+        if nome not in self._documentos:
+            return False
+        del self._documentos[nome]
+        self._reconstruir_indice()
+        return True
+
     def _reconstruir_indice(self) -> None:
         trechos: list[Trecho] = []
         for documento in self._documentos.values():
